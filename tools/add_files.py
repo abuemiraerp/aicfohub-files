@@ -7,9 +7,11 @@ A workbook written by a script holds formulas with no results, so a phone, a pre
 cells. LibreOffice works the results out; the rest of the file is not touched. A formula that gives an error stops the file.
 """
 import re, subprocess, sys, tempfile, zipfile
+from datetime import datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
 import openpyxl
+from openpyxl.utils.datetime import to_excel
 
 ROOT = Path(__file__).resolve().parents[1]
 CELL = re.compile(r'<c r="([A-Z]+\d+)"([^>]*)><f>(.*?)</f>(?:<v\s*/>|<v></v>)?</c>', re.S)
@@ -34,7 +36,8 @@ def store(src, dst):
                     if isinstance(v, str) and v.startswith("#"): raise SystemExit(f"{src.name} {title}!{m[1]}: {v}")
                     if isinstance(v, bool): attrs, v = attrs + ' t="b"', int(v)
                     elif v is None or isinstance(v, str): attrs, v = attrs + ' t="str"', escape(v or "")
-                    elif not isinstance(v, (int, float)): raise SystemExit(f"{src.name} {title}!{m[1]}: a date, add it here first")
+                    elif isinstance(v, datetime): v = to_excel(v)
+                    elif not isinstance(v, (int, float)): raise SystemExit(f"{src.name} {title}!{m[1]}: {type(v).__name__}, add it here first")
                     return f'<c r="{m[1]}"{attrs}><f>{m[3]}</f><v>{v}</v></c>'
                 data = CELL.sub(put, data.decode()).encode()
             b.writestr(item, data)
